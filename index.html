@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
+  <title>Clash-free batch timetable &amp; faculty-load planner · Open MSME</title>
+  <meta name="description" content="Build a weekly timetable for many batches, few rooms and shared teachers, see every clash the moment you edit, even out teacher loads, and print a sheet per batch, room or teacher. Free, and it runs in your browser, for coaching, tuition and skilling centres in India and the Philippines.">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:title" content="Clash-free batch timetable &amp; faculty-load planner · Open MSME">
+  <meta property="og:description" content="Auto-build a weekly timetable, see clashes on every edit, even out teacher loads and print a sheet per batch, room or teacher.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/accent.css">
+  <link rel="stylesheet" href="assets/tool.css">
+  <script src="assets/theme-init.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">
+        <span class="dot"></span><b>Open MSME</b><span class="tag">timetable</span>
+      </a>
+      <span class="sp"></span>
+      <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+      <button class="themer" data-themer type="button">Theme</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="eyebrow">Education · India &amp; Philippines</div>
+        <h1>Batch timetable &amp; faculty-load planner</h1>
+        <p class="lede">Enter your class times, rooms, teachers and the hours each batch needs. The planner builds the week, shows every clash the moment you change something, and prints a sheet for each batch, room and teacher.</p>
+        <div class="who">
+          <span class="pill">Coaching, tuition &amp; skilling centres</span>
+          <span class="pill">Stays in this browser</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <div id="notice" class="noprint" role="alert"></div>
+      <div class="status" id="status" data-level="none">
+        <p id="status-text" role="status"></p>
+        <button class="btn ghost small" id="undo" type="button" disabled>Undo</button>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Sections">
+        <button type="button" role="tab" id="tab-times" data-tab="times" aria-controls="panel-times" aria-selected="true">1. Times &amp; rooms</button>
+        <button type="button" role="tab" id="tab-teachers" data-tab="teachers" aria-controls="panel-teachers" aria-selected="false">2. Teachers</button>
+        <button type="button" role="tab" id="tab-batches" data-tab="batches" aria-controls="panel-batches" aria-selected="false">3. Batches &amp; hours</button>
+        <button type="button" role="tab" id="tab-week" data-tab="week" aria-controls="panel-week" aria-selected="false">4. Timetable</button>
+        <button type="button" role="tab" id="tab-load" data-tab="load" aria-controls="panel-load" aria-selected="false">5. Teacher load</button>
+        <button type="button" role="tab" id="tab-share" data-tab="share" aria-controls="panel-share" aria-selected="false">6. Print &amp; share</button>
+        <button type="button" role="tab" id="tab-help" data-tab="help" aria-controls="panel-help" aria-selected="false">Help &amp; backup</button>
+      </div>
+
+      <section class="panel" id="panel-times" role="tabpanel" aria-labelledby="tab-times">
+        <section class="card">
+          <h2>Class times</h2>
+          <p class="fine">Every time a class can start and end, and the days it runs. Weekend times can differ from weekday times, and times may overlap: the planner compares the real minutes.</p>
+          <form id="f-slot" data-kind="slot" novalidate>
+            <div class="row2">
+              <div class="field"><label for="slot-start">Starts</label><input type="time" id="slot-start"></div>
+              <div class="field"><label for="slot-end">Ends</label><input type="time" id="slot-end"></div>
+            </div>
+            <fieldset><legend>Runs on</legend><div class="ticks" id="slot-days"></div></fieldset>
+            <div class="btnrow"><button class="btn primary" type="submit">Add class time</button><button class="btn ghost" type="button" data-cancel hidden>Cancel</button></div>
+            <p class="error" role="alert"></p>
+          </form>
+          <ul class="list" id="list-slot"></ul>
+        </section>
+        <div class="cols two">
+          <section class="card">
+            <h2>Rooms</h2>
+            <form id="f-room" data-kind="room" novalidate>
+              <div class="row2">
+                <div class="field"><label for="room-name">Room name</label><input type="text" id="room-name" maxlength="60" placeholder="e.g. Room 1" autocomplete="off"></div>
+                <div class="field"><label for="room-seats">Seats <span class="hint">blank = not checked</span></label><input type="number" id="room-seats" min="1" step="1" inputmode="numeric"></div>
+              </div>
+              <div class="btnrow"><button class="btn primary" type="submit">Add room</button><button class="btn ghost" type="button" data-cancel hidden>Cancel</button></div>
+              <p class="error" role="alert"></p>
+            </form>
+            <ul class="list" id="list-room"></ul>
+          </section>
+          <section class="card">
+            <h2>Subjects</h2>
+            <form id="f-subject" data-kind="subject" novalidate>
+              <div class="field"><label for="subject-name">Subject name</label><input type="text" id="subject-name" maxlength="60" placeholder="e.g. Physics" autocomplete="off"></div>
+              <div class="btnrow"><button class="btn primary" type="submit">Add subject</button><button class="btn ghost" type="button" data-cancel hidden>Cancel</button></div>
+              <p class="error" role="alert"></p>
+            </form>
+            <ul class="list" id="list-subject"></ul>
+          </section>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-teachers" role="tabpanel" aria-labelledby="tab-teachers" hidden>
+        <section class="card">
+          <h2>Teachers</h2>
+          <p class="fine">One entry per person. A teacher entered twice under two names can be double-booked without anyone being told.</p>
+          <form id="f-teacher" data-kind="teacher" novalidate>
+            <div class="row2">
+              <div class="field"><label for="teacher-name">Name</label><input type="text" id="teacher-name" maxlength="60" autocomplete="off"></div>
+              <div class="field"><label for="teacher-target">Weekly hours <span class="hint">aim, and the most the builder gives</span></label><input type="text" id="teacher-target" inputmode="decimal" placeholder="e.g. 12 or 7:30"></div>
+            </div>
+            <fieldset><legend>Teaches</legend><div class="ticks" id="teacher-subjects"></div></fieldset>
+            <fieldset data-free="teacher"><legend>Available <span class="hint">blank = not available that day</span></legend></fieldset>
+            <div class="btnrow"><button class="btn primary" type="submit">Add teacher</button><button class="btn ghost" type="button" data-cancel hidden>Cancel</button></div>
+            <p class="error" role="alert"></p>
+          </form>
+          <ul class="list" id="list-teacher"></ul>
+        </section>
+      </section>
+
+      <section class="panel" id="panel-batches" role="tabpanel" aria-labelledby="tab-batches" hidden>
+        <section class="card">
+          <h2>Batches</h2>
+          <form id="f-batch" data-kind="batch" novalidate>
+            <div class="row2">
+              <div class="field"><label for="batch-name">Batch name</label><input type="text" id="batch-name" maxlength="60" placeholder="e.g. Class 11 evening" autocomplete="off"></div>
+              <div class="field"><label for="batch-size">Students <span class="hint">blank = seats not checked</span></label><input type="number" id="batch-size" min="1" step="1" inputmode="numeric"></div>
+            </div>
+            <fieldset data-free="batch"><legend>Can attend <span class="hint">blank = no class that day</span></legend></fieldset>
+            <div class="btnrow"><button class="btn primary" type="submit">Add batch</button><button class="btn ghost" type="button" data-cancel hidden>Cancel</button></div>
+            <p class="error" role="alert"></p>
+          </form>
+          <ul class="list" id="list-batch"></ul>
+        </section>
+        <section class="card">
+          <h2>Weekly hours</h2>
+          <p class="fine">One line per batch and subject. The builder gives a whole line to one teacher. To split a subject between two teachers, add two lines and name a teacher on each.</p>
+          <form id="f-course" data-kind="course" novalidate>
+            <div class="row2">
+              <div class="field"><label for="course-batch">Batch</label><select id="course-batch"></select></div>
+              <div class="field"><label for="course-subject">Subject</label><select id="course-subject"></select></div>
+            </div>
+            <div class="row2">
+              <div class="field"><label for="course-target">Hours a week</label><input type="text" id="course-target" inputmode="decimal" placeholder="e.g. 4.5 or 4:30"></div>
+              <div class="field"><label for="course-teacher">Teacher</label><select id="course-teacher"></select></div>
+            </div>
+            <div class="btnrow"><button class="btn primary" type="submit">Add weekly hours</button><button class="btn ghost" type="button" data-cancel hidden>Cancel</button></div>
+            <p class="error" role="alert"></p>
+          </form>
+          <ul class="list" id="list-course"></ul>
+        </section>
+      </section>
+
+      <section class="panel" id="panel-week" role="tabpanel" aria-labelledby="tab-week" hidden>
+        <section class="card">
+          <h2>Build and edit the week</h2>
+          <p class="fine"><strong>Build</strong> plans the whole week again and keeps only pinned classes. <strong>Repair</strong> leaves every class without a problem where it is, takes out unpinned classes that have one, and places what is missing.</p>
+          <div class="btnrow">
+            <button class="btn primary" type="button" id="build">Build timetable</button>
+            <button class="btn ghost" type="button" id="repair">Repair and fill gaps</button>
+            <button class="btn ghost" type="button" id="add-class">Add a class by hand</button>
+          </div>
+          <p class="fine" id="build-note" role="status"></p>
+          <div id="findings"></div>
+        </section>
+        <section class="card">
+          <h2>The week</h2>
+          <div class="row2">
+            <div class="field"><label for="view-kind">Show by</label><select id="view-kind"><option value="batch">Batch</option><option value="room">Room</option><option value="teacher">Teacher</option></select></div>
+            <div class="field"><label for="view-id">Which one</label><select id="view-id"></select></div>
+          </div>
+          <p class="fine">Tap a class to move it, change its room or teacher, pin it or remove it.</p>
+          <div id="view-week"></div>
+        </section>
+      </section>
+
+      <section class="panel" id="panel-load" role="tabpanel" aria-labelledby="tab-load" hidden>
+        <section class="card">
+          <h2>Teacher load</h2>
+          <p class="fine" id="load-note"></p>
+          <div class="scroll" id="load-table" tabindex="0" role="region" aria-label="Teacher load table"></div>
+        </section>
+      </section>
+
+      <section class="panel" id="panel-share" role="tabpanel" aria-labelledby="tab-share" hidden>
+        <section class="card noprint">
+          <h2>Print or share</h2>
+          <div class="field"><label for="centre">Centre name <span class="hint">printed on every sheet</span></label><input type="text" id="centre" maxlength="80" autocomplete="off"></div>
+          <div class="row2">
+            <div class="field"><label for="share-kind">Sheets for</label><select id="share-kind"><option value="batch">Batches</option><option value="room">Rooms</option><option value="teacher">Teachers</option></select></div>
+            <div class="field"><label for="share-id">Which</label><select id="share-id"></select></div>
+          </div>
+          <div class="btnrow">
+            <button class="btn primary" type="button" id="print">Print or save PDF</button>
+            <button class="btn ghost" type="button" id="download">Download as a web page</button>
+          </div>
+          <p class="fine">The planner sends nothing. The downloaded page is one file that opens on any phone: send it yourself, for example on WhatsApp. It does not update when you change the timetable.</p>
+          <div id="stale"></div>
+        </section>
+        <div id="sheets"></div>
+      </section>
+
+      <section class="panel" id="panel-help" role="tabpanel" aria-labelledby="tab-help" hidden>
+        <section class="card">
+          <h2>Backup</h2>
+          <p class="fine">Everything is kept in this browser on this device only. Clearing browser data deletes it, and another phone or computer cannot see it. Keep a backup file. It holds teacher names and the hours they are free.</p>
+          <div class="btnrow">
+            <button class="btn ghost" type="button" id="export">Save a backup file</button>
+            <button class="btn ghost" type="button" id="import">Open a backup file</button>
+          </div>
+          <input type="file" id="import-file" accept=".json,application/json" aria-label="Backup file" hidden>
+        </section>
+        <section class="card prose">
+          <h2>What counts as a problem</h2>
+          <ul>
+            <li>A teacher, a room or a batch in two classes whose real times overlap. A class that ends at 5:00 and one that starts at 5:00 do not overlap, and no travel or break time is added.</li>
+            <li>A class outside the times the teacher is available or the batch can attend, or on a day that class time does not run.</li>
+            <li>A class with no room or no teacher, with a teacher not listed for the subject, or with someone other than the teacher the weekly hours name.</li>
+            <li>A batch with more students than the room has seats, when both numbers are filled in.</li>
+          </ul>
+          <p>Missing hours, extra hours and teachers over their weekly hours are shown separately. The line at the top turns green only when all of these are clear.</p>
+          <h2>What the planner does not know</h2>
+          <ul>
+            <li>Students who belong to two batches. Two such batches can be placed at the same time.</li>
+            <li>Holidays, leave, exams and one-off changes. This is one repeating week, without dates.</li>
+            <li>Whether a labour rule or a contract limits a teacher's hours. The weekly hours are the figure you typed.</li>
+          </ul>
+          <h2>How the builder works</h2>
+          <p>It tries many arrangements, placing the hardest lines first and moving classes out of the way when it gets stuck, and keeps the one that places the most hours with the most even loads. It never adds a clash or goes over a teacher's weekly hours. Because it does not try every arrangement, hours left over do not prove that no timetable exists. Only the list headed “Cannot be met as entered” is certain, and each line there gives the numbers behind it.</p>
+          <h2>A worked example (made up)</h2>
+          <p>One class time, 4:00 to 5:30 pm, Monday to Saturday. One room. Asha teaches Maths and is available every day from 4 to 6 pm. Batch A and Batch B each need 4.5 hours of Maths a week.</p>
+          <p>4.5 hours is three classes of 1.5 hours, so the two batches need six classes. The room and Asha have exactly six places, so the week is full: 9 hours for Asha, and no clash. If Asha stops coming on Saturday there are five places for six classes. The planner then says that Maths needs 9 hours but its teachers can give at most 7.5, and one class of 1.5 hours stays off the timetable.</p>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="editor" aria-labelledby="ed-title">
+    <form id="f-session" novalidate>
+      <h2 id="ed-title">Class</h2>
+      <div class="field"><label for="ed-course">Batch and subject</label><select id="ed-course"></select></div>
+      <div class="field"><label for="ed-free">Move to a free place</label><select id="ed-free"></select></div>
+      <div class="row2">
+        <div class="field"><label for="ed-day">Day</label><select id="ed-day"></select></div>
+        <div class="field"><label for="ed-slot">Class time</label><select id="ed-slot"></select></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="ed-room">Room</label><select id="ed-room"></select></div>
+        <div class="field"><label for="ed-teacher">Teacher</label><select id="ed-teacher"></select></div>
+      </div>
+      <label class="tick"><input type="checkbox" id="ed-pin"> Pin: building again must not move this class</label>
+      <div id="ed-problems" role="status"></div>
+      <p class="error" role="alert"></p>
+      <div class="btnrow">
+        <button class="btn primary" type="submit" id="ed-save">Save</button>
+        <button class="btn ghost" type="button" id="ed-cancel">Cancel</button>
+        <button class="btn ghost" type="button" id="ed-remove">Remove class</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="foot">
+    <div class="wrap">
+      <span>Open MSME · open-source tool for MSMEs in India &amp; the Philippines · MIT</span>
+      <span><a href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a></span>
+    </div>
+  </footer>
+
+  <script src="assets/ui.js"></script>
+  <script src="assets/timetable.js"></script>
+  <script src="assets/build.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

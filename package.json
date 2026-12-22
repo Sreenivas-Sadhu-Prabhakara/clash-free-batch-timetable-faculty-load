@@ -1,0 +1,6 @@
+{
+  "name": "clash-free-batch-timetable-faculty-load",
+  "private": true,
+  "license": "MIT",
+  "scripts": { "test": "node --test" }
+}

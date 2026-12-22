@@ -37,7 +37,7 @@ No law or official form is involved, and the tool prints none. These are the pla
 | Weekly hours of a batch | Placed minutes against the target. Missing and extra hours are counted separately and never offset each other. |
 | Weekly hours of a teacher | The builder never goes over them. A manual edit can, and is then shown. |
 | Even loads | Building lowers the sum of hours² ÷ weekly hours over all teachers, which is smallest when everyone has the same share. Lines that name a teacher are not moved to someone else. |
-| "Cannot be met as entered" | Shown only when simple arithmetic on your entries proves it; the numbers are printed. |
+| "Cannot be met as entered" | Shown only when simple arithmetic on your entries proves it, even if a line is split between teachers; the numbers are printed. |
 
 ## Install and run
 
@@ -55,7 +55,7 @@ Then visit <http://localhost:8137/>. Tests need Node 20 or later: `node --test`.
 - **Students in two batches are not known.** Two such batches can be placed at the same time.
 - **No break or travel time** is added between classes, and there is no daily limit for a teacher or a batch.
 - **The builder searches, it does not prove.** Hours it leaves out may still fit. The tests compare it with
-  an exhaustive search on 150 tiny random centres: whenever a full timetable existed, it found one. For real sizes
+  an exhaustive search on 150 tiny random centres: whenever a full timetable with one teacher per line existed, it found one. For real sizes
   there is no such check. When not everything can fit, it may leave out a little more than the best possible plan would.
 - **Weekly hours are your figure.** The tool does not know any labour rule or contract.
 - **"Handed out" means you pressed Print or Download.** The tool cannot know whether paper came out or who has it.

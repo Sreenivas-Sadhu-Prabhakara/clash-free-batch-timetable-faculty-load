@@ -211,3 +211,38 @@ test("a saved file comes back the same, and a damaged one is refused", () => {
   assert.throws(bent((o) => { o.courses[0].target = "3 h"; }), /Weekly hours/);
   assert.throws(bent((o) => { o.slots = {}; }), /not a file saved/);
 });
+
+/* ---- 7. found in review ---- */
+test("a line split by naming two teachers still loads after both teachers are removed", () => {
+  const c = demo({ teachers: [["Asha", ["Maths"], 12, "4pm-7pm"], ["Bela", ["Maths"], 12, "4pm-7pm"]], hours: [["A", "Maths", 3, "Asha"], ["A", "Maths", 1.5, "Bela"]] });
+  const s = T.remove(T.remove(c.s, "teacher", c.ids.Asha), "teacher", c.ids.Bela);
+  assert.deepEqual(T.parseState(JSON.stringify(s)).courses, s.courses);
+  assert.equal(T.put(s, "course", { ...s.courses[0], target: 60 }).courses[0].target, 60, "the hours of either line can still be edited");
+  assert.throws(() => T.put(s, "course", { ...s.courses[0], id: undefined }), /already has a line/);
+});
+
+test("hours that two teachers can cover between them are not called impossible, and Why? says how", () => {
+  const c = demo({ teachers: [["Asha", ["Maths"], 12, { 0: "4pm-7pm" }], ["Bela", ["Maths"], 12, { 1: "4pm-7pm" }]], hours: [["A", "Maths", 6]] });
+  assert.deepEqual(T.impossible(c.s), []);
+  assert.match(T.whyShort(c.s, c.ids["A/Maths"])[0], /No one teacher can give all 6 h.*Add a second line/);
+  for (const [day, slot, who] of [[0, 0, "Asha"], [0, 2, "Asha"], [1, 0, "Bela"], [1, 2, "Bela"]]) c.klass("A/Maths", day, slot, "Room 1", who);
+  assert.equal(T.headline(T.check(c.s)).level, "ok");
+});
+
+test("one room typed two ways and a teacher typed with an initial are pointed out, also beside the green line", () => {
+  const c = demo({ rooms: [["Room 1", 30], ["Room1", 30]], teachers: [["A. Rao", ["Maths"], 12, "4pm-7pm"], ["Asha Rao", ["Maths"], 12, "4pm-7pm"], ["B. Rao", ["Maths"], 12, "4pm-7pm"]], hours: [["A", "Maths", 1.5]] });
+  c.klass("A/Maths", 0, 0, "Room 1", "Asha Rao");
+  const r = T.check(c.s), said = r.unchecked.join(" ");
+  assert.match(said, /“Room 1” and “Room1” are treated as two\./);
+  assert.match(said, /“A\. Rao” and “Asha Rao”/);
+  assert.doesNotMatch(said, /B\. Rao/);
+  assert.match(T.headline(r).text, /^No clashes found.*read “Not checked” on tab 4\.$/);
+});
+
+test("a new batch never takes over the printed sheet of a removed one", () => {
+  const c = demo(), id = c.s.next;
+  let s = T.put(c.s, "batch", { ...T.find(c.s, "batch", c.ids.A), id: undefined, name: "Old" });
+  s = T.remove(T.markPublished(s, [T.sheet(s, "batch", id, T.check(s))], 1), "batch", id);
+  s = T.put(T.parseState(JSON.stringify(s)), "batch", { ...T.find(c.s, "batch", c.ids.A), id: undefined, name: "New" });
+  assert.deepEqual(T.outdated(s, T.check(s)).map((o) => [o.name, o.gone]), [["Old", true]]);
+});

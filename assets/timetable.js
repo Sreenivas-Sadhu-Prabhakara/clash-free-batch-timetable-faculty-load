@@ -127,7 +127,6 @@
       if (!find(state, "subject", x.subject)) throw new Error("Choose a subject.");
       const teacher = x.teacher == null ? null : x.teacher;
       if (teacher !== null && !find(state, "teacher", teacher)) throw new Error("Choose a teacher from the list.");
-      if (state.courses.some((c) => c.id !== x.id && c.batch === x.batch && c.subject === x.subject && c.teacher === teacher)) throw new Error("This batch already has a line for that subject and teacher. Edit that line.");
       return { id: x.id, batch: x.batch, subject: x.subject, teacher, target: minutes(x.target, "Weekly hours") };
     },
     session(state, x) {
@@ -144,6 +143,9 @@
     const isNew = !item.id, list = LISTS[kind];
     const row = clean[kind](state, isNew ? { ...item, id: state.next } : item);
     if (!isNew && !find(state, kind, item.id)) throw new Error("That " + kind + " is no longer there. It may have been removed in another tab.");
+    // Refused here and not in clean(): removing teachers can leave two "any teacher" lines, and saved data must still open.
+    const line = (c) => [c.batch, c.subject, c.teacher].join();
+    if (kind === "course" && (isNew || line(find(state, kind, row.id)) !== line(row)) && state.courses.some((c) => c.id !== row.id && line(c) === line(row))) throw new Error("This batch already has a line for that subject and teacher. Edit that line.");
     return { ...state, next: state.next + (isNew ? 1 : 0), [list]: isNew ? state[list].concat(row) : state[list].map((x) => (x.id === row.id ? row : x)) };
   }
 
@@ -188,10 +190,11 @@
         s = { ...s, [list]: s[list].concat(lone ? { ...x, subjects: [], name: cleanName(s, kind, x), free: cleanFree(x.free), target: minutes(x.target, "Weekly hours") } : clean[kind](s, x)) };
       }
     }
-    s.next = Math.max(0, ...seen) + 1;
     for (const [k, p] of Object.entries(raw.published || {})) {
       if (/^(batch|room|teacher):\d+$/.test(k) && p && typeof p.sig === "string" && typeof p.name === "string" && Number.isFinite(p.at)) s.published[k] = { sig: p.sig, name: p.name, at: p.at };
     }
+    // A removed batch may still have a sheet out: its id must not go to a new one.
+    s.next = Math.max(0, ...seen, ...Object.keys(s.published).map((k) => Number(k.split(":")[1])).filter(Number.isSafeInteger)) + 1;
     return s;
   }
 
@@ -259,7 +262,12 @@
     if (sizes) unchecked.push(sizes + " batch(es) have no student count, so nobody has checked whether they fit their room.");
     state.teachers.forEach((a, i) => state.teachers.slice(i + 1).forEach((b) => {
       const x = key(a.name).split(/[ .]+/).filter(Boolean), y = key(b.name).split(/[ .]+/).filter(Boolean);
-      if (x.every((w) => y.includes(w)) || y.every((w) => x.includes(w))) unchecked.push("“" + a.name + "” and “" + b.name + "” are treated as two people. If they are one person, double bookings between them are not found.");
+      const same = (v, w) => v === w || ((v.length === 1 || w.length === 1) && v[0] === w[0]); // "A. Rao" may be "Asha Rao"
+      if (x.every((w) => y.some((v) => same(v, w))) || y.every((w) => x.some((v) => same(v, w)))) unchecked.push("“" + a.name + "” and “" + b.name + "” are treated as two people. If they are one person, double bookings between them are not found.");
+    }));
+    for (const [list, kind] of [["rooms", "room"], ["batches", "batch"]]) state[list].forEach((a, i) => state[list].slice(i + 1).forEach((b) => {
+      const bare = (x) => key(x.name).replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+      if (bare(a) === bare(b)) unchecked.push("“" + a.name + "” and “" + b.name + "” are treated as two. If they are one " + kind + ", double bookings between them are not found.");
     }));
     unchecked.push("Students who belong to two batches, holidays, leave and one-off changes are never checked.");
     return { problems, courses, loads, unchecked, classes: all.length, target: sum(courses, (c) => c.target), short: sum(courses, (c) => c.short), over: sum(courses, (c) => c.over) };
@@ -273,7 +281,7 @@
     if (r.short) say.push(hours(r.short) + " of the " + hours(r.target) + " a week " + (r.classes ? "is not on the timetable" : "is planned, and none of it is on the timetable yet") + ".");
     if (r.over) say.push(hours(r.over) + " more than the weekly hours is on the timetable.");
     if (loaded) say.push(loaded + " teacher(s) are over their weekly hours.");
-    if (!say.length) return { level: "ok", text: "No clashes found, and all " + hours(r.target) + " a week are on the timetable." };
+    if (!say.length) return { level: "ok", text: "No clashes found, and all " + hours(r.target) + " a week are on the timetable." + (r.unchecked.length > 1 ? " Some things could not be checked: read “Not checked” on tab 4." : "") };
     if (!r.problems.length && r.classes) say.unshift("No clashes in the classes placed so far.");
     return { level: r.problems.length ? "bad" : "warn", text: say.join(" ") };
   }
@@ -315,8 +323,9 @@
       const staff = teachersFor(state, c), mine = open(batch.free);
       if (!mine.length) { out.push(who + "no class time fits the times this batch can attend."); continue; }
       if (!staff.length) { out.push(who + (c.teacher === null ? "no teacher is listed for " + subject + "." : nameOf(state, "teacher", c.teacher) + " is not listed for " + subject + ".")); continue; }
-      const most = Math.max(...staff.map((t) => mostMinutes(mine.filter((p) => fits(t.free, p.day, p.start, p.end)))));
-      if (most < c.target) out.push(who + "the batch and " + (staff.length === 1 ? staff[0].name : "any one teacher") + " are free together for " + (most ? "at most " + hours(most) + " of class time." : "no class time at all."));
+      // Over all its teachers together: a line can be split between them by hand.
+      const most = mostMinutes(mine.filter((p) => staff.some((t) => fits(t.free, p.day, p.start, p.end))));
+      if (most < c.target) out.push(who + "the batch and " + (staff.length === 1 ? staff[0].name : "its teachers") + " are free together for " + (most ? "at most " + hours(most) + " of class time." : "no class time at all."));
       else {
         const lens = [...new Set(mine.map((p) => p.len))], reach = reachable(c.target + 1440, lens);
         if (!reach[c.target]) {
@@ -355,8 +364,9 @@
   function whyShort(state, courseId) {
     const c = find(state, "course", courseId), batch = find(state, "batch", c.batch), staff = teachersFor(state, c), r = check(state);
     const placed = r.courses.find((x) => x.id === c.id);
+    const shared = (t) => placesOf(state).filter((p) => fits(batch.free, p.day, p.start, p.end) && fits(t.free, p.day, p.start, p.end));
     const lines = staff.map((t) => {
-      const both = placesOf(state).filter((p) => fits(batch.free, p.day, p.start, p.end) && fits(t.free, p.day, p.start, p.end));
+      const both = shared(t);
       const n = { batch: 0, teacher: 0, room: 0, long: 0, open: 0 }, load = r.loads.find((l) => l.id === t.id);
       for (const p of both) {
         const probes = (state.rooms.length ? state.rooms : [{ id: null }]).map((room) => problemsFor(state, { id: 0, course: c.id, day: p.day, slot: p.slot, room: room.id, teacher: t.id }).map((x) => x.kind));
@@ -368,6 +378,7 @@
       }
       return t.name + ": free together at " + both.length + " class time(s)" + (both.length ? "; batch busy at " + n.batch + ", teacher busy at " + n.teacher + ", no room at " + n.room + ", too long for the hours left at " + n.long + ", still open " + n.open : "") + ".";
     });
+    if (staff.length > 1 && staff.every((t) => Math.min(t.target, mostMinutes(shared(t))) < c.target)) lines.unshift("No one teacher can give all " + hours(c.target) + ", and building never splits a line. Add a second line and name a teacher on each, or add the classes by hand.");
     return lines.length ? lines : ["No teacher is listed for " + nameOf(state, "subject", c.subject) + "."];
   }
 
